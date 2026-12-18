@@ -103,6 +103,6 @@ public final class AimController {
     }
 
     private static Vec3d aimPoint(LivingEntity e, AimConfig cfg) {
-        return cfg.aimAtEyes ? e.getEyePos() : e.getPos().add(0, e.getHeight() * 0.5, 0);
+        return cfg.aimAtEyes ? e.getEyePos() : new Vec3d(e.getX(), e.getY() + e.getHeight() * 0.5, e.getZ());
     }
 }
