@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "midairaim",
+  "version": "1.0.0",
+  "name": "Mid-Air Aim",
+  "description": "While airborne the camera aims at the nearest valid target. Stops on the ground.",
+  "authors": ["You"],
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.midairaim.MidAirAimClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
