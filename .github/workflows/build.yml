@@ -25,4 +25,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: midairaim-jar
-          path: build/libs/*.jar
+          path: build/libs/midairaim-1.0.0.jar
