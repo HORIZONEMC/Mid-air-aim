@@ -5,9 +5,13 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.block.BlockState;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,13 +27,14 @@ public final class AimController {
         AimConfig cfg = AimConfig.get();
 
         if (player == null || mc.world == null || !cfg.enabled
-                || mc.currentScreen != null || player.isSpectator()) {
+                || mc.currentScreen != null || player.isSpectator()
+                || SkyCombo.isActive()) {
             airTicks = 0;
             return;
         }
 
-        // Ground detection: no aiming at all while on the ground.
-        if (!isAirborne(player)) {
+        // Only YOUR own state matters. On/near the ground there is no aiming at all.
+        if (!isAirborne(mc, player)) {
             airTicks = 0;
             return;
         }
@@ -54,7 +59,7 @@ public final class AimController {
 
         float factor = (float) cfg.sensitivity;
         if (factor >= 0.999f) {
-            player.setYaw(player.getYaw() + dYaw);   // instant
+            player.setYaw(player.getYaw() + dYaw);
             player.setPitch(targetPitch);
         } else {
             player.setYaw(player.getYaw() + dYaw * factor);
@@ -62,13 +67,33 @@ public final class AimController {
         }
     }
 
-    /** Jumping, falling or gliding. Excludes water, ladders, creative flight. */
-    public static boolean isAirborne(ClientPlayerEntity p) {
-        if (p.isGliding()) return true;
+    /** True only when the player is really in the air: jumping, falling or gliding. */
+    public static boolean isAirborne(MinecraftClient mc, ClientPlayerEntity p) {
         if (p.isOnGround()) return false;
+        if (p.isGliding()) return true;
         if (p.isTouchingWater() || p.isInLava() || p.isClimbing()) return false;
         if (p.getAbilities().flying) return false;
-        return !p.hasVehicle();
+        if (p.hasVehicle()) return false;
+        return !groundNear(mc, p, AimConfig.get().groundClearance);
+    }
+
+    /** True if a solid block is within `height` blocks below the player's feet. */
+    public static boolean groundNear(MinecraftClient mc, ClientPlayerEntity p, double height) {
+        if (mc.world == null) return true;
+        if (p.isOnGround()) return true;
+        if (height <= 0.0) return false;
+        double feetY = p.getY();
+        int x = MathHelper.floor(p.getX());
+        int z = MathHelper.floor(p.getZ());
+        int top = MathHelper.floor(feetY - 1.0E-3);
+        int bottom = MathHelper.floor(feetY - height);
+        for (int y = top; y >= bottom; y--) {
+            BlockPos pos = new BlockPos(x, y, z);
+            BlockState state = mc.world.getBlockState(pos);
+            VoxelShape shape = state.getCollisionShape(mc.world, pos);
+            if (!shape.isEmpty() && y + shape.getMax(Direction.Axis.Y) > feetY - height) return true;
+        }
+        return false;
     }
 
     private static LivingEntity findTarget(MinecraftClient mc, ClientPlayerEntity self, AimConfig cfg, Vec3d eye) {
@@ -83,7 +108,6 @@ public final class AimController {
         candidates.sort((a, b) -> Double.compare(
                 aimPoint(a, cfg).squaredDistanceTo(eye), aimPoint(b, cfg).squaredDistanceTo(eye)));
 
-        // Nearest first; the expensive line-of-sight check only runs until the first hit.
         for (LivingEntity e : candidates) {
             if (aimPoint(e, cfg).squaredDistanceTo(eye) > rangeSq) break;
             if (!cfg.requireLineOfSight || self.canSee(e)) return e;
